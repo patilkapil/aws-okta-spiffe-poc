@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>SPIFFE agent identity: web app flow</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 1100px; margin: 2rem auto; padding: 0 1rem; color: #222; line-height: 1.5; }
+    h1 { font-size: 1.4rem; }
+    h3 { margin-bottom: .3rem; }
+    li { margin-bottom: .3rem; }
+    .box { background: #f4f6f8; border-radius: 8px; padding: .8rem 1.2rem; margin: 1rem 0; }
+  </style>
+</head>
+<body>
+  <h1>AgentCore agent: from a signed-in user to a limited MCP token (web app flow)</h1>
+
+  <div class="box">
+    <b>The goal:</b> let an AI agent use an MCP server on behalf of a user, without any password or key stored in the agent.<br>
+    <b>AWS</b> says <i>who the agent is</i>. <b>Okta</b> decides <i>who may call it and what it may do</i>. The <b>MCP server</b> only trusts Okta.
+  </div>
+
+  <pre class="mermaid">
+sequenceDiagram
+    autonumber
+    actor U as User
+    participant W as Web app
+    participant O as Okta
+    participant A as Agent (AgentCore)
+    participant S as AWS STS
+    participant M as MCP server
+
+    rect rgb(235, 245, 255)
+    Note over U,O: Part 1. The user signs in to the web app
+    U->>W: Open the web app, click Sign in
+    W->>O: Redirect to Okta (scope agent:invoke, resource = the agent)
+    U->>O: Sign in
+    O-->>W: One-time code
+    W->>O: Redeem the code with the web app's own client secret
+    O-->>W: Access token (sub = user, aud = the agent, scope agent:invoke, cid = web app)
+    end
+
+    rect rgb(255, 235, 235)
+    Note over W,A: Part 2. The web app calls the agent (no AWS keys)
+    W->>A: Invoke the agent with Authorization: Bearer (the Okta token)
+    Note over A: AgentCore's JWT authorizer checks the token against Okta's keys:<br/>issuer, audience, scope and that cid is this web app. Otherwise it rejects the call.
+    end
+
+    rect rgb(240, 255, 240)
+    Note over A,O: Part 3. The agent proves its identity to Okta and asks for an ID-JAG
+    A->>S: Ask AWS for a JWT-SVID addressed to Okta
+    S-->>A: JWT-SVID: the agent's SPIFFE ID, signed by AWS
+    A->>O: The caller's token (subject_token) + JWT-SVID
+    Note over O: Okta checks the AWS signature, that the web app may delegate to this agent, and that the agent may reach the MCP server
+    O-->>A: ID-JAG (valid 5 minutes)
+    end
+
+    rect rgb(255, 248, 235)
+    Note over A,O: Part 4. The agent exchanges the ID-JAG for an MCP access token
+    A->>S: Ask AWS for a new JWT-SVID addressed to Okta (MCP AuthZ server)
+    S-->>A: New JWT-SVID (same SPIFFE ID, new audience and jti)
+    A->>O: ID-JAG + new JWT-SVID
+    O-->>A: MCP access token: only scope mcp:tools, 1 hour
+    end
+
+    rect rgb(250, 240, 250)
+    Note over A,M: Part 5. The agent uses the MCP server
+    A->>M: Tool call + MCP access token
+    Note over M: Checks that Okta signed the token, and its issuer, audience and scope
+    M-->>A: Tool result
+    A-->>W: Answer + step log
+    W-->>U: Shows the log
+    end
+  </pre>
+
+  <ul>
+    <li><b>Part 1:</b> Okta needs to know <i>which user is asking</i>.</li>
+    <li><b>Part 2:</b> the Okta token is the only credential the web app needs to call the agent. AgentCore checks it before any agent code runs.</li>
+    <li><b>Part 3:</b> the agent has no secret, so it sends Okta a JWT-SVID from AWS as its client assertion instead. Okta trusts AWS's signature on it. In code, <code>agent.py</code> asks AWS for the JWT-SVID and attaches it on every Okta call.</li>
+    <li><b>Part 4:</b> the ID-JAG is not the access token itself. It is exchanged for the MCP access token, and that call needs a new JWT-SVID (each one has a single audience and works once).</li>
+    <li><b>One-time setup in Okta:</b> the web app was linked to the agent, and the agent was connected to the MCP server. Without these two links, Okta refuses.</li>
+    <li><b>Part 5:</b> the MCP server only sees the Okta token, never AWS credentials or the SVID.</li>
+  </ul>
+
+  <script type="module">
+    import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+    mermaid.initialize({ startOnLoad: true, theme: "default", sequence: { mirrorActors: false } });
+  </script>
+</body>
+</html>

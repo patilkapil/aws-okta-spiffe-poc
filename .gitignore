@@ -1,0 +1,8 @@
+.env
+build/
+agent_package.zip
+.venv/
+__pycache__/
+CLAUDE.md
+mcp_server/.env
+.DS_Store
