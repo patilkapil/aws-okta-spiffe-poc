@@ -105,3 +105,6 @@ python3 web_app.py        # open http://localhost:8000, sign in, then "Send this
 | `invalid_target` | The exchange needs both `audience` and `resource` |
 
 Each JWT-SVID has one audience and works once, so the agent gets a new one before each Okta call.
+
+---
+<sub>Built with help from Claude</sub>
