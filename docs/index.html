@@ -15,9 +15,8 @@
   <h1>AgentCore agent: from a signed-in user to a limited MCP token (web app flow)</h1>
 
   <div class="box">
-    <b>The goal:</b> let an AI agent use an MCP server on behalf of a user, without any password or key stored in the agent.<br>
-    <b>AWS</b> says <i>who the agent is</i>. <b>Okta</b> decides <i>who may call it and what it may do</i>. The <b>MCP server</b> only trusts Okta.
-  </div>
+    <b>The goal:</b> let an AI agent use an MCP server on behalf of a user.<br>
+    <b>AWS</b> says <i>who the agent is</i>. <b>Okta</b> decides <i>who may call it and what it may do</i>.  </div>
 
   <pre class="mermaid">
 sequenceDiagram
@@ -78,7 +77,7 @@ sequenceDiagram
     <li><b>Part 3:</b> the agent has no secret, so it sends Okta a JWT-SVID from AWS as its client assertion instead. Okta trusts AWS's signature on it. In code, <code>agent.py</code> asks AWS for the JWT-SVID and attaches it on every Okta call.</li>
     <li><b>Part 4:</b> the ID-JAG is not the access token itself. It is exchanged for the MCP access token, and that call needs a new JWT-SVID (each one has a single audience and works once).</li>
     <li><b>One-time setup in Okta:</b> the web app was linked to the agent, and the agent was connected to the MCP server. Without these two links, Okta refuses.</li>
-    <li><b>Part 5:</b> the MCP server only sees the Okta token, never AWS credentials or the SVID.</li>
+    <li><b>Part 5:</b> the MCP server only sees the Okta token.</li>
   </ul>
 
   <script type="module">
