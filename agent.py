@@ -69,7 +69,6 @@ def okta(url, audience, form):
     return resp.json()
 
 
-# TODO: Needs to be explained: whether AWS IAM Credential Broker + AgentCore Gateway can replace these token exchanges.
 def get_mcp_token(p):
     log(f"[0] agent identity (SPIFFE ID from AWS): {claims(svid(ORG))['sub']}")
 
