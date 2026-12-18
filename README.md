@@ -1,6 +1,6 @@
 # SPIFFE agent identity: AWS AgentCore + Okta + MCP
 
-Demo. A user signs in to a web app, and the web app calls an AI agent on AWS AgentCore. The agent uses an MCP server.
+Use case: an AI agent running on AWS acts on behalf of a signed-in user to call business tools, and security can prove which agent did what for whom, using a short-lived AWS-issued identity instead of a stored secret.
 
 - AWS gives the agent a SPIFFE ID, delivered as a JWT-SVID. The agent stores no secret.
 - Okta accepts the JWT-SVID and issues a token with the scope `mcp:tools`.
@@ -105,6 +105,14 @@ python3 web_app.py        # open http://localhost:8000, sign in, then "Send this
 | `invalid_target` | The exchange needs both `audience` and `resource` |
 
 Each JWT-SVID has one audience and works once, so the agent gets a new one before each Okta call.
+
+## Scope & Limitations
+
+This PoC focuses strictly on one thing: **an AWS agent signing in to Okta using a SPIFFE identity (JWT-SVID) instead of a client secret.** The cross-app access (ID-JAG) and MCP steps are included just to show the flow working end to end.
+
+A few intentional trade-offs to keep the handshake simple to inspect:
+
+* **Agent holds the MCP token:** In production, you'd typically move token exchange to a gateway so the agent doesn't hold the bearer token in memory. Keeping it in the agent here makes the SPIFFE-to-Okta handshake easier to trace.
 
 ---
 <sub>Built with help from Claude</sub>
